@@ -1,4 +1,5 @@
 import './style.css';
+import { timelineMarkup, weeklySummaryMarkup, momentsMarkup, downloadEncryptedBackup, readEncryptedBackup, requestNotificationPermission, scheduleFocusNotification, cancelFocusNotification, syncHomeWidget } from './enhancements.js';
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const STORAGE_KEY = 'waqti.data.v1';
@@ -36,15 +37,10 @@ const phrases = [
 ];
 
 const defaultState = () => ({
-  tasks: [],
-  days: {},
-  settings: {
-    clockMode: 'both',
-    focusMinutes: 25,
-    quietMinutes: 3,
-    autoBreak: true,
-    sound: false
-  }
+  tasks: [], days: {}, moments: [],
+  focusTimer: { endAt: null, remainingSeconds: null, totalSeconds: null },
+  quietTimer: null,
+  settings: { clockMode: 'both', focusMinutes: 25, quietMinutes: 3, autoBreak: true, sound: false, theme: 'dark', notifications: false }
 });
 
 function loadState() {
@@ -56,6 +52,9 @@ function loadState() {
       ...parsed,
       tasks: Array.isArray(parsed.tasks) ? parsed.tasks : [],
       days: parsed.days && typeof parsed.days === 'object' ? parsed.days : {},
+      moments: Array.isArray(parsed.moments) ? parsed.moments : [],
+      focusTimer: { ...defaultState().focusTimer, ...(parsed.focusTimer || {}) },
+      quietTimer: parsed.quietTimer || null,
       settings: { ...defaultState().settings, ...(parsed.settings || {}) }
     };
   } catch {
@@ -68,17 +67,26 @@ let activeTab = 'today';
 let ratingTaskId = null;
 let ratingValue = 0;
 let timerInterval = null;
-let focusRemaining = state.settings.focusMinutes * 60;
-let focusTotal = focusRemaining;
-let focusRunning = false;
-let quietInterval = null;
-let quietRemaining = 0;
-let quietTotal = 0;
-let quietStartedAt = 0;
+let focusTotal = Number(state.focusTimer.totalSeconds) || state.settings.focusMinutes * 60;
+let focusEndAt = Number(state.focusTimer.endAt) || null;
+let focusRunning = Boolean(focusEndAt && focusEndAt > Date.now());
+let focusRemaining = focusRunning ? Math.max(0, Math.ceil((focusEndAt - Date.now()) / 1000)) : (Number(state.focusTimer.remainingSeconds) >= 0 ? Number(state.focusTimer.remainingSeconds) : focusTotal);
+if (focusEndAt && focusEndAt <= Date.now()) focusRemaining = 0;
+let quietInterval = null, quietRemaining = 0, quietTotal = 0, quietStartedAt = 0, quietEndAt = null, quietKind = 'breathing';
+let backupMode = 'export', pendingBackupFile = null;
+const quietModes = {
+ breathing: { title: 'تنفس هادئ', text: 'خذ شهيقاً لطيفاً، ثم أخرج النفس ببطء. لا شيء مطلوب منك الآن.' },
+ dhikr: { title: 'ذكر وطمأنينة', text: 'اجعل هذه الدقائق للذكر الهادئ والتسبيح بما يطمئن قلبك.' },
+ screen: { title: 'استراحة من الشاشة', text: 'ضع الجهاز جانباً، وانظر بعيداً عن الشاشة وأرح عينيك.' },
+ silence: { title: 'سكون صامت', text: 'اجلس بهدوء دون مهمة أو صوت. امنح ذهنك فسحة.' },
+ free: { title: 'استراحة حرة', text: 'اختر ما يريحك في هذه اللحظة، دون تعليمات أو استعجال.' }
+};
 
 function saveState() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    const day = state.days[todayKey()] || {};
+    syncHomeWidget({ intention: day.intention || '', tasks: todayTasks().filter((task) => !task.completedAt).slice(0, 3).map((task) => task.title) }).catch(() => undefined);
     return true;
   } catch {
     toast('تعذّر الحفظ على الجهاز. صدّر نسخة احتياطية أو حرّر مساحة.');
@@ -88,7 +96,10 @@ function saveState() {
 
 function ensureToday() {
   const key = todayKey();
-  if (!state.days[key]) state.days[key] = { quietMinutes: 0, quietSessions: [] };
+  if (!state.days[key]) state.days[key] = { quietMinutes: 0, quietSessions: [], intention: '', lightMode: false, reflection: '' };
+  if (!Array.isArray(state.days[key].quietSessions)) state.days[key].quietSessions = [];
+  if (typeof state.days[key].intention !== 'string') state.days[key].intention = '';
+  if (typeof state.days[key].lightMode !== 'boolean') state.days[key].lightMode = false;
   return state.days[key];
 }
 
