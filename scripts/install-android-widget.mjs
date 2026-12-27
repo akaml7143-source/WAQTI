@@ -161,5 +161,6 @@ const receiver = [
 ].join('\n') + '\n';
 if (!manifest.includes('WaqtiHomeWidget')) manifest = manifest.replace('</application>', receiver + '    </application>');
 if (!manifest.includes('android.permission.POST_NOTIFICATIONS')) manifest = manifest.replace('<application', '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <application');
+if (!manifest.includes('android.permission.SCHEDULE_EXACT_ALARM')) manifest = manifest.replace('<application', '<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />\n    <application');
 await fs.writeFile(manifestPath, manifest);
 console.log('WAQTI Android widget and notification permission installed.');
