@@ -161,7 +161,7 @@ function clockMarkup() {
   ).join('');
   const mode = state.settings.clockMode;
   return `<div class="clock-card">
-    <div class="clock-heading"><span class="eyebrow">مساحة وقتك</span><span class="live-dot">الآن</span></div>
+    <div class="clock-heading"><span class="eyebrow">مساحة وقتك</span><div class="clock-heading-actions"><span class="live-dot">الآن</span><button class="clock-full-button" data-action="clock-fullscreen" aria-label="وضع الساعة المستقلة">${icon('clock', 17)}</button></div></div>
     <div class="clock-layout">
       ${mode !== 'digital' ? `<div class="analog-clock" aria-label="ساعة تناظرية">
         <div class="clock-glow"></div><div class="clock-ticks">${ticks}</div>
@@ -187,6 +187,7 @@ function taskCard(task, index) {
     <button class="task-check ${done ? 'checked' : ''}" data-action="toggle-task" data-id="${escapeHtml(task.id)}" aria-label="${done ? 'إعادة فتح المهمة' : 'إتمام المهمة'}">${done ? icon('check', 17) : ''}</button>
     <div class="task-copy">
       <div class="task-title-line"><span class="task-title">${escapeHtml(task.title)}</span>${older ? '<span class="soft-tag">من يوم سابق</span>' : ''}</div>
+      ${task.startTime ? `<span class="task-time">${escapeHtml(task.startTime)} · ${formatNumber(task.durationMinutes || 30)} دقيقة</span>` : ''}
       ${task.note ? `<p class="task-note">${escapeHtml(task.note)}</p>` : ''}
       ${done ? `<span class="done-caption">${task.satisfaction ? `رضاك: ${'★'.repeat(task.satisfaction)}` : 'أُنجزت بهدوء'}</span>` : ''}
     </div>
@@ -204,14 +205,20 @@ function homeMarkup() {
   const doneCount = completedToday().length;
   const today = ensureToday();
   return `<section class="view home-view">
-    <div class="welcome-row"><div><p class="eyebrow">${dayLabel(todayKey())}</p><h1>يومك يبدأ <span>بطمأنينة</span></h1><p class="subheading">اختر ما يستحق وقتك… واترك مساحة للسكينة.</p></div><div class="entry-count"><span class="entry-icon">${icon('spark', 20)}</span><span class="entry-number">${formatNumber(doneCount)}</span><span>مكتملة اليوم</span></div></div>
+    <div class="welcome-row"><div><p class="eyebrow">${dayLabel(todayKey())}</p><h1>يومك يبدأ <span>بطمأنينة</span></h1><p class="subheading">${today.lightMode ? 'اليوم الخفيف: مهمة أساسية واحدة تكفي، والباقي حسب طاقتك.' : 'اختر ما يستحق وقتك… واترك مساحة للسكينة.'}</p></div><div class="entry-count"><span class="entry-icon">${icon('spark', 20)}</span><span class="entry-number">${formatNumber(doneCount)}</span><span>مكتملة اليوم</span></div></div>
     ${clockMarkup()}
+    <section class="section-card intention-card">
+      <div class="section-head"><div><span class="eyebrow">ابدأ بالمعنى</span><h2>نية اليوم</h2><p>ما الشيء الذي تتمنى أن يكون له أثر جميل اليوم؟</p></div><span class="intention-symbol">✦</span></div>
+      <textarea id="intention-input" maxlength="180" rows="2" placeholder="اكتب نيتك بكلمات بسيطة…">${escapeHtml(today.intention || '')}</textarea>
+      <div class="intention-actions"><button class="secondary-button" data-action="save-intention">${icon('check', 16)} حفظ النية</button><button class="soft-mode-button ${today.lightMode ? 'selected' : ''}" data-action="toggle-light-day">${icon('leaf', 16)} ${today.lightMode ? 'إيقاف اليوم الخفيف' : 'اليوم الخفيف'}</button></div>
+    </section>
     <section class="section-card tasks-section">
       <div class="section-head"><div><span class="eyebrow">بلا ازدحام</span><h2>أولويات اليوم</h2><p>ثلاث مهام رئيسية تكفي كبداية، والزيادة بيدك.</p></div><span class="count-chip">${formatNumber(tasks.length)} مهام</span></div>
       ${primary.length ? primary.map(taskCard).join('') : `<div class="empty-tasks"><span class="empty-spark">${icon('spark', 22)}</span><strong>اترك مساحة لبداية هادئة</strong><p>أضف مهمة واحدة مهمة، ولا تحتاج إلى ملء القائمة.</p></div>`}
       ${extra.length ? `<details class="extra-tasks" open><summary>مهام إضافية <span>${formatNumber(extra.length)}</span></summary>${extra.map((task, index) => taskCard(task, index + 3)).join('')}</details>` : ''}
       <button class="secondary-button add-task-button" data-action="open-task">${icon('plus', 17)} إضافة مهمة</button>
     </section>
+    ${timelineMarkup(tasks, escapeHtml, formatNumber)}
     <section class="section-card timer-section">
       <div class="section-head"><div><span class="eyebrow">وقت التركيز</span><h2>مؤقتك</h2><p>ركّز في مهمة واحدة، وخذ وقتك.</p></div><span class="timer-chip">${formatNumber(state.settings.focusMinutes)} دقيقة</span></div>
       <div class="focus-timer">
@@ -255,6 +262,7 @@ function harvestMarkup() {
     <section class="section-card harvest-card"><div class="section-head"><div><span class="eyebrow">تفاصيل اليوم</span><h2>ما يستحق التقدير</h2></div><span class="date-chip">${dayLabel(todayKey())}</span></div>
       ${tasks.length ? tasks.map((task) => `<div class="harvest-item"><span class="harvest-check">${icon('check', 15)}</span><div><strong>${escapeHtml(task.title)}</strong><small>${task.satisfaction ? `تقييم الرضا: ${'★'.repeat(task.satisfaction)}` : 'أُنجزت دون تقييم'}</small>${task.satisfactionNote ? `<p>${escapeHtml(task.satisfactionNote)}</p>` : ''}</div></div>`).join('') : `<div class="empty-state"><span>${icon('spark', 24)}</span><strong>لم يبدأ الحصاد بعد</strong><p>عندما تنجز شيئاً مهماً، سيظهر هنا. لا يوجد سباق.</p></div>`}
     </section>
+    ${weeklySummaryMarkup(state, todayKey(), formatNumber)}
     <section class="section-card reflection-card"><span class="eyebrow">مساحة للتأمل</span><h2>ما الشيء الذي جعلك راضياً اليوم؟</h2><p>يمكنك تدوين ملاحظة لنفسك، دون تقييم أو مقارنة.</p><textarea id="reflection-input" maxlength="500" placeholder="اكتب فكرة أو لحظة جميلة…">${escapeHtml((state.days[todayKey()] || {}).reflection || '')}</textarea><button class="secondary-button" data-action="save-reflection">${icon('check', 16)} حفظ التأمل</button></section>
   </section>`;
 }
@@ -285,9 +293,12 @@ function settingsMarkup() {
       <div class="setting-row"><div><strong>مدة فاصل السكون</strong><small>اختر استراحة قصيرة بين المهام.</small></div><select data-setting="quietMinutes"><option value="1" ${state.settings.quietMinutes === 1 ? 'selected' : ''}>دقيقة واحدة</option><option value="3" ${state.settings.quietMinutes === 3 ? 'selected' : ''}>٣ دقائق</option><option value="5" ${state.settings.quietMinutes === 5 ? 'selected' : ''}>٥ دقائق</option><option value="10" ${state.settings.quietMinutes === 10 ? 'selected' : ''}>١٠ دقائق</option></select></div>
       <div class="setting-row"><div><strong>اقتراح السكون بعد الإنجاز</strong><small>يمكنك قبول الفاصل أو تجاوزه دائماً.</small></div><label class="switch"><input type="checkbox" data-setting="autoBreak" ${state.settings.autoBreak ? 'checked' : ''}><span></span></label></div>
       <div class="setting-row"><div><strong>نغمة لطيفة عند انتهاء المؤقت</strong><small>تبقى مغلقة افتراضياً حتى تختار تشغيلها.</small></div><label class="switch"><input type="checkbox" data-setting="sound" ${state.settings.sound ? 'checked' : ''}><span></span></label></div>
+      <div class="setting-row"><div><strong>مظهر التطبيق</strong><small>اختر اللون الذي يريح عينيك.</small></div><select data-setting="theme"><option value="dark" ${state.settings.theme === 'dark' ? 'selected' : ''}>كحلي ليلي</option><option value="emerald" ${state.settings.theme === 'emerald' ? 'selected' : ''}>زمردي هادئ</option><option value="light" ${state.settings.theme === 'light' ? 'selected' : ''}>أبيض هادئ</option></select></div>
+      <div class="setting-row"><div><strong>إشعار انتهاء التركيز</strong><small>إشعار محلي اختياري على Android عند انتهاء المؤقت.</small></div><label class="switch"><input type="checkbox" data-setting="notifications" ${state.settings.notifications ? 'checked' : ''}><span></span></label></div>
     </section>
     <section class="section-card privacy-card"><span class="eyebrow">بياناتك ملكك</span><h2>الخصوصية والنسخ الاحتياطي</h2><p>كل بياناتك محفوظة على هذا الجهاز فقط. لا يوجد تسجيل دخول أو إرسال إلى خادم.</p>
-      <div class="backup-actions"><button class="secondary-button" data-action="export-data">${icon('download', 17)} تصدير نسخة احتياطية</button><button class="secondary-button" data-action="import-data">${icon('upload', 17)} استيراد نسخة</button></div>
+      <div class="backup-actions"><button class="secondary-button" data-action="export-encrypted">${icon('download', 17)} تصدير نسخة مشفرة</button><button class="secondary-button" data-action="import-encrypted">${icon('upload', 17)} استعادة نسخة مشفرة</button></div>
+      <p class="privacy-hint">تُشفّر النسخة بكلمة مرور تختارها. لا يمكن استعادتها دون كلمة المرور نفسها.</p>
       <button class="danger-text-button" data-action="clear-data">${icon('trash', 16)} حذف بيانات التطبيق من هذا الجهاز</button>
       <p class="privacy-hint">احفظ نسخة احتياطية قبل حذف التطبيق أو بيانات المتصفح.</p>
     </section>
@@ -296,8 +307,10 @@ function settingsMarkup() {
 }
 
 function render() {
+  document.documentElement.dataset.theme = state.settings.theme || 'dark';
   const content = activeTab === 'today' ? homeMarkup()
     : activeTab === 'harvest' ? harvestMarkup()
+    : activeTab === 'moments' ? momentsMarkup(state, escapeHtml, dayLabel, formatNumber)
     : activeTab === 'history' ? historyMarkup()
     : settingsMarkup();
 
@@ -307,7 +320,8 @@ function render() {
     <nav class="bottom-nav" aria-label="التنقل">
       <button data-tab="today" class="${activeTab === 'today' ? 'active' : ''}">${icon('home', 19)}<span>اليوم</span></button>
       <button data-tab="harvest" class="${activeTab === 'harvest' ? 'active' : ''}">${icon('spark', 19)}<span>الحصاد</span></button>
-      <button data-tab="history" class="${activeTab === 'history' ? 'active' : ''}">${icon('book', 19)}<span>السجل</span></button>
+      <button data-tab="moments" class="${activeTab === 'moments' ? 'active' : ''}">${icon('book', 19)}<span>الدفتر</span></button>
+      <button data-tab="history" class="${activeTab === 'history' ? 'active' : ''}">${icon('clock', 19)}<span>السجل</span></button>
       <button data-tab="settings" class="${activeTab === 'settings' ? 'active' : ''}">${icon('settings', 19)}<span>الإعدادات</span></button>
     </nav>
   </div>`;
@@ -319,8 +333,12 @@ function updateClock() {
   const now = new Date();
   const digital = $('#digital-clock');
   const date = $('#digital-date');
+  const fullTime = $('#fullscreen-clock-time');
+  const fullDate = $('#fullscreen-clock-date');
   if (digital) digital.textContent = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(now);
   if (date) date.textContent = new Intl.DateTimeFormat('ar-IQ', { weekday: 'long', day: 'numeric', month: 'long' }).format(now);
+  if (fullTime) fullTime.textContent = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(now);
+  if (fullDate) fullDate.textContent = new Intl.DateTimeFormat('ar-IQ', { weekday: 'long', day: 'numeric', month: 'long' }).format(now);
   const seconds = now.getSeconds();
   const minutes = now.getMinutes() + seconds / 60;
   const hours = (now.getHours() % 12) + minutes / 60;
