@@ -149,3 +149,30 @@ export async function syncHomeWidget(data) {
     console.debug('WAQTI home widget is not available yet', error);
   }
 }
+
+
+let browserWakeLock = null;
+export async function setKeepAwake(enabled) {
+  if (Capacitor.isNativePlatform()) {
+    try {
+      await WaqtiWidget.setKeepAwake({ enabled: Boolean(enabled) });
+      return true;
+    } catch (error) {
+      console.debug('WAQTI native keep-awake unavailable', error);
+      return false;
+    }
+  }
+  try {
+    if (enabled && navigator.wakeLock && !browserWakeLock) {
+      browserWakeLock = await navigator.wakeLock.request('screen');
+      browserWakeLock.addEventListener('release', () => { browserWakeLock = null; });
+    } else if (!enabled && browserWakeLock) {
+      await browserWakeLock.release();
+      browserWakeLock = null;
+    }
+    return !enabled || Boolean(browserWakeLock);
+  } catch (error) {
+    console.debug('WAQTI browser wake lock unavailable', error);
+    return false;
+  }
+}

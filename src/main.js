@@ -1,5 +1,5 @@
 import './style.css';
-import { timelineMarkup, weeklySummaryMarkup, momentsMarkup, downloadEncryptedBackup, readEncryptedBackup, requestNotificationPermission, scheduleFocusNotification, cancelFocusNotification, syncHomeWidget } from './enhancements.js';
+import { timelineMarkup, weeklySummaryMarkup, momentsMarkup, downloadEncryptedBackup, readEncryptedBackup, requestNotificationPermission, scheduleFocusNotification, cancelFocusNotification, syncHomeWidget, setKeepAwake } from './enhancements.js';
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const STORAGE_KEY = 'waqti.data.v1';
@@ -198,10 +198,14 @@ function taskCard(task, index) {
   </article>`;
 }
 
+function todayTasksForDisplay(tasks) {
+  return ensureToday().lightMode ? tasks.slice(0, 1) : tasks.slice(0, 3);
+}
+
 function homeMarkup() {
   const tasks = todayTasks();
-  const primary = tasks.slice(0, 3);
-  const extra = tasks.slice(3);
+  const primary = todayTasksForDisplay(tasks);
+  const extra = tasks.slice(primary.length);
   const doneCount = completedToday().length;
   const today = ensureToday();
   return `<section class="view home-view">
@@ -386,7 +390,7 @@ function setupDialogs() {
     <dialog class="app-dialog quiet-offer-dialog" id="quiet-offer-dialog"><div class="quiet-offer-symbol">${icon('leaf', 27)}</div><span class="eyebrow">فاصل سكون</span><h2>اختر فسحتك</h2><p class="dialog-description">لا توجد طريقة واحدة للراحة. اختر ما يناسب هذه اللحظة.</p><div class="quiet-kind-options"><button data-action="start-quiet" data-kind="breathing">تنفس هادئ</button><button data-action="start-quiet" data-kind="dhikr">ذكر وطمأنينة</button><button data-action="start-quiet" data-kind="screen">استراحة من الشاشة</button><button data-action="start-quiet" data-kind="silence">سكون صامت</button><button data-action="start-quiet" data-kind="free">استراحة حرة</button></div><div class="dialog-actions"><button class="secondary-button" data-action="close-dialog">ليس الآن</button></div></dialog>
     <dialog class="app-dialog quiet-timer-dialog" id="quiet-timer-dialog"><div class="quiet-offer-symbol">${icon('leaf', 27)}</div><span class="eyebrow">كن هنا… الآن</span><h2>فاصل سكون</h2><p class="quiet-breath-text">تنفّس بهدوء، واترك هذه الدقائق لك.</p><div id="quiet-time" class="quiet-time">03:00</div><div class="breath-orb"><span></span></div><div class="dialog-actions"><button class="secondary-button" data-action="stop-quiet">إنهاء الفاصل</button></div></dialog>
     <dialog class="app-dialog backup-dialog" id="backup-dialog"><form id="backup-form"><div class="dialog-top"><span class="eyebrow">خصوصية بياناتك</span><button type="button" class="icon-button" data-action="close-dialog" aria-label="إغلاق">×</button></div><h2 id="backup-dialog-title">نسخة وقتي المشفرة</h2><p class="dialog-description" id="backup-dialog-description">اختر كلمة مرور قوية واحتفظ بها في مكان آمن؛ لا يمكن استعادة النسخة دونها.</p><label class="field-label" for="backup-password">كلمة المرور</label><input id="backup-password" type="password" minlength="10" autocomplete="new-password" required placeholder="عشرة أحرف على الأقل"><div id="backup-confirm-wrap"><label class="field-label" for="backup-confirm">تأكيد كلمة المرور</label><input id="backup-confirm" type="password" minlength="10" autocomplete="new-password" placeholder="أعد كتابة كلمة المرور"></div><div class="dialog-actions"><button class="primary-button" type="submit" id="backup-submit">تشفير وتنزيل</button><button class="secondary-button" type="button" data-action="close-dialog">إلغاء</button></div></form></dialog>
-    <dialog class="app-dialog clock-fullscreen-dialog" id="clock-fullscreen-dialog"><button class="icon-button" data-action="close-dialog" aria-label="إغلاق الساعة">×</button><div class="fullscreen-clock-time" id="fullscreen-clock-time">--:--:--</div><div class="fullscreen-clock-date" id="fullscreen-clock-date"></div><p>خذ وقتك… وعش هذه اللحظة بوعي.</p></dialog>
+    <dialog class="app-dialog clock-fullscreen-dialog" id="clock-fullscreen-dialog"><button class="icon-button" data-action="close-dialog" aria-label="إغلاق الساعة">×</button><div class="fullscreen-clock-time" id="fullscreen-clock-time">--:--:--</div><div class="fullscreen-clock-date" id="fullscreen-clock-date"></div><label class="clock-awake-toggle"><input type="checkbox" id="clock-keep-awake"><span>إبقاء الشاشة مضاءة أثناء عرض الساعة</span></label><p>خذ وقتك… وعش هذه اللحظة بوعي.</p></dialog>
     <input type="file" id="import-file" accept=".waqti,.json,application/json" hidden>
   `);
 }
@@ -801,6 +805,16 @@ function setupEvents() {
     }
   });
   document.addEventListener('change', (event) => {
+    if (event.target.id === 'clock-keep-awake') {
+      const enabled = event.target.checked;
+      setKeepAwake(enabled).then((ok) => {
+        if (!ok && enabled) {
+          event.target.checked = false;
+          toast('تعذر إبقاء الشاشة مضاءة على هذا الجهاز.');
+        }
+      });
+      return;
+    }
     const setting = event.target.dataset.setting;
     if (!setting) return;
     const value = event.target.type === 'checkbox' ? event.target.checked
@@ -833,6 +847,11 @@ function setupEvents() {
     const file = event.target.files?.[0];
     if (file) openBackupDialog('import', file);
     event.target.value = '';
+  });
+  $('#clock-fullscreen-dialog').addEventListener('close', () => {
+    setKeepAwake(false);
+    const toggle = $('#clock-keep-awake');
+    if (toggle) toggle.checked = false;
   });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
