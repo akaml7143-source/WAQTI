@@ -90,20 +90,28 @@ await fs.writeFile(path.join(adaptive, 'ic_launcher_round.xml'), adaptiveXml);
 // Force the Android manifest to use the WAQTI launcher resource names.
 const manifestPath = 'android/app/src/main/AndroidManifest.xml';
 let manifest = await fs.readFile(manifestPath, 'utf8');
-const applicationMatch = manifest.match(/<application\\b[^>]*>/);
-if (!applicationMatch) throw new Error('لم يتم العثور على عنصر application في AndroidManifest.xml.');
-let applicationTag = applicationMatch[0];
-for (const [attribute, value] of [
-  ['android:icon', '@mipmap/ic_launcher'],
-  ['android:roundIcon', '@mipmap/ic_launcher_round']
-]) {
-  const escaped = attribute.replace(':', '\\:');
-  const pattern = new RegExp(escaped + '="[^"]*"');
-  if (pattern.test(applicationTag)) applicationTag = applicationTag.replace(pattern, `${attribute}="${value}"`);
-  else applicationTag = applicationTag.replace(/>$/, ` ${attribute}="${value}">`);
+const applicationStart = manifest.indexOf('<application');
+if (applicationStart < 0) throw new Error('لم يتم العثور على عنصر application في AndroidManifest.xml.');
+const applicationEnd = manifest.indexOf('>', applicationStart);
+if (applicationEnd < 0) throw new Error('تعذر قراءة عنصر application في AndroidManifest.xml.');
+let applicationTag = manifest.slice(applicationStart, applicationEnd + 1);
+
+function setManifestAttribute(tag, name, value) {
+  const marker = name + '=';
+  const attributeStart = tag.indexOf(marker);
+  if (attributeStart >= 0) {
+    const quoteStart = tag.indexOf('"', attributeStart + marker.length);
+    const quoteEnd = tag.indexOf('"', quoteStart + 1);
+    if (quoteStart < 0 || quoteEnd < 0) throw new Error(`قيمة غير صالحة للسمة ${name} في AndroidManifest.xml.`);
+    return tag.slice(0, quoteStart + 1) + value + tag.slice(quoteEnd);
+  }
+  return tag.slice(0, -1) + ` ${name}="${value}">`;
 }
-manifest = manifest.replace(applicationMatch[0], applicationTag);
-await fs.writeFile(manifestPath, manifest);
+
+applicationTag = setManifestAttribute(applicationTag, 'android:icon', '@mipmap/ic_launcher');
+applicationTag = setManifestAttribute(applicationTag, 'android:roundIcon', '@mipmap/ic_launcher_round');
+manifest = manifest.slice(0, applicationStart) + applicationTag + manifest.slice(applicationEnd + 1);
+
 
 // Fail the workflow early if the Capacitor placeholder foreground survived.
 for (const density of Object.keys(densities)) {
