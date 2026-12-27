@@ -463,29 +463,61 @@ function toggleTask(id) {
   }
 }
 
+function completeFocus() {
+  if (timerInterval) clearInterval(timerInterval);
+  timerInterval = null;
+  focusRemaining = 0;
+  focusRunning = false;
+  focusEndAt = null;
+  state.focusTimer = { endAt: null, remainingSeconds: 0, totalSeconds: focusTotal };
+  saveState();
+  cancelFocusNotification();
+  updateFocusTimer();
+  toast('انتهى وقت التركيز. خذ لحظة هادئة.');
+  if (state.settings.sound) playSoftBell();
+}
+
+function syncFocusTimer() {
+  if (focusRunning && focusEndAt) {
+    focusRemaining = Math.max(0, Math.ceil((focusEndAt - Date.now()) / 1000));
+    if (focusRemaining <= 0) {
+      completeFocus();
+      return;
+    }
+  }
+  updateFocusTimer();
+}
+
 function startFocus() {
   if (focusRemaining <= 0) focusRemaining = focusTotal;
   if (focusRunning) return;
   focusRunning = true;
-  timerInterval = setInterval(() => {
-    focusRemaining = Math.max(0, focusRemaining - 1);
-    updateFocusTimer();
-    if (focusRemaining === 0) {
-      clearInterval(timerInterval);
-      timerInterval = null;
-      focusRunning = false;
-      updateFocusTimer();
-      toast('انتهى وقت التركيز. أحسنت، خذ لحظة هادئة.');
-      if (state.settings.sound) playSoftBell();
-    }
-  }, 1000);
+  focusEndAt = Date.now() + focusRemaining * 1000;
+  state.focusTimer = { endAt: focusEndAt, remainingSeconds: focusRemaining, totalSeconds: focusTotal };
+  saveState();
+  scheduleFocusNotification(focusEndAt, state.settings.notifications);
+  if (timerInterval) clearInterval(timerInterval);
+  timerInterval = setInterval(syncFocusTimer, 500);
   updateFocusTimer();
 }
 
 function pauseFocus() {
+  if (focusRunning && focusEndAt) focusRemaining = Math.max(0, Math.ceil((focusEndAt - Date.now()) / 1000));
   focusRunning = false;
+  focusEndAt = null;
   if (timerInterval) clearInterval(timerInterval);
   timerInterval = null;
+  state.focusTimer = { endAt: null, remainingSeconds: focusRemaining, totalSeconds: focusTotal };
+  saveState();
+  cancelFocusNotification();
+  updateFocusTimer();
+}
+
+function resetFocus() {
+  pauseFocus();
+  focusRemaining = focusTotal;
+  state.focusTimer = { endAt: null, remainingSeconds: focusRemaining, totalSeconds: focusTotal };
+  saveState();
   updateFocusTimer();
 }
 
@@ -494,6 +526,7 @@ function setFocus(minutes) {
   state.settings.focusMinutes = minutes;
   focusRemaining = minutes * 60;
   focusTotal = focusRemaining;
+  state.focusTimer = { endAt: null, remainingSeconds: focusRemaining, totalSeconds: focusTotal };
   saveState();
   render();
 }
@@ -518,19 +551,29 @@ function playSoftBell() {
   } catch { /* Audio is optional. */ }
 }
 
-function startQuiet() {
+function syncQuietTimer() {
+  if (!quietEndAt) return;
+  quietRemaining = Math.max(0, Math.ceil((quietEndAt - Date.now()) / 1000));
+  const display = $('#quiet-time');
+  if (display) display.textContent = formatTime(quietRemaining);
+  if (quietRemaining <= 0) finishQuiet(true);
+}
+
+function startQuiet(kind = 'breathing') {
   $('#quiet-offer-dialog').close();
+  quietKind = quietModes[kind] ? kind : 'breathing';
   quietTotal = Number(state.settings.quietMinutes) * 60;
   quietRemaining = quietTotal;
   quietStartedAt = Date.now();
+  quietEndAt = quietStartedAt + quietTotal * 1000;
+  const text = $('#quiet-timer-dialog .quiet-breath-text');
+  if (text) text.textContent = quietModes[quietKind].text;
+  const heading = $('#quiet-timer-dialog h2');
+  if (heading) heading.textContent = quietModes[quietKind].title;
   $('#quiet-time').textContent = formatTime(quietRemaining);
   $('#quiet-timer-dialog').showModal();
   clearInterval(quietInterval);
-  quietInterval = setInterval(() => {
-    quietRemaining = Math.max(0, quietRemaining - 1);
-    $('#quiet-time').textContent = formatTime(quietRemaining);
-    if (quietRemaining === 0) finishQuiet(true);
-  }, 1000);
+  quietInterval = setInterval(syncQuietTimer, 500);
 }
 
 function finishQuiet(completed = false) {
@@ -538,15 +581,16 @@ function finishQuiet(completed = false) {
   quietInterval = null;
   const elapsed = Math.max(0, Math.floor((Date.now() - quietStartedAt) / 1000));
   const seconds = completed ? quietTotal : Math.min(quietTotal, elapsed);
+  quietEndAt = null;
   if (seconds >= 30) {
     const day = ensureToday();
     day.quietMinutes = Number((day.quietMinutes + seconds / 60).toFixed(1));
-    day.quietSessions.push({ at: Date.now(), seconds });
+    day.quietSessions.push({ at: Date.now(), seconds, kind: quietKind });
     saveState();
   }
   $('#quiet-timer-dialog').close();
   render();
-  toast(completed ? 'اكتمل فاصل السكون. تقبّل الله وقتك.' : 'تم حفظ وقت السكون الذي أخذته.');
+  toast(completed ? 'اكتمل فاصل السكون. أحسنت منح نفسك وقتاً.' : 'تم حفظ وقت السكون الذي أخذته.');
 }
 
 function exportData() {
