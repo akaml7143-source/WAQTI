@@ -42,6 +42,9 @@ jobs:
       - name: Apply WAQTI launcher icon
         run: npm run android:icons
 
+      - name: Install native widget and notification bridge
+        run: node scripts/install-android-widget.mjs
+
       - name: Build debug APK
         working-directory: android
         run: |
