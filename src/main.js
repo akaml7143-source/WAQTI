@@ -215,10 +215,10 @@ function homeMarkup() {
     <section class="section-card tasks-section">
       <div class="section-head"><div><span class="eyebrow">بلا ازدحام</span><h2>أولويات اليوم</h2><p>ثلاث مهام رئيسية تكفي كبداية، والزيادة بيدك.</p></div><span class="count-chip">${formatNumber(tasks.length)} مهام</span></div>
       ${primary.length ? primary.map(taskCard).join('') : `<div class="empty-tasks"><span class="empty-spark">${icon('spark', 22)}</span><strong>اترك مساحة لبداية هادئة</strong><p>أضف مهمة واحدة مهمة، ولا تحتاج إلى ملء القائمة.</p></div>`}
-      ${extra.length ? `<details class="extra-tasks" open><summary>مهام إضافية <span>${formatNumber(extra.length)}</span></summary>${extra.map((task, index) => taskCard(task, index + 3)).join('')}</details>` : ''}
+      ${extra.length ? `<details class="extra-tasks" ${today.lightMode ? '' : 'open'}><summary>مهام إضافية <span>${formatNumber(extra.length)}</span></summary>${extra.map((task, index) => taskCard(task, index + 3)).join('')}</details>` : ''}
       <button class="secondary-button add-task-button" data-action="open-task">${icon('plus', 17)} إضافة مهمة</button>
     </section>
-    ${timelineMarkup(tasks, escapeHtml, formatNumber)}
+    ${timelineMarkup(tasks.filter((task) => task.date === todayKey()), escapeHtml, formatNumber)}
     <section class="section-card timer-section">
       <div class="section-head"><div><span class="eyebrow">وقت التركيز</span><h2>مؤقتك</h2><p>ركّز في مهمة واحدة، وخذ وقتك.</p></div><span class="timer-chip">${formatNumber(state.settings.focusMinutes)} دقيقة</span></div>
       <div class="focus-timer">
@@ -231,7 +231,7 @@ function homeMarkup() {
       </div>
     </section>
     <section class="calm-card">
-      <div class="calm-icon">${icon('leaf', 21)}</div><div><span class="eyebrow">تذكير لطيف</span><p id="calm-phrase">${escapeHtml(currentPhrase())}</p></div><button class="icon-button" data-action="refresh-phrase" aria-label="عبارة أخرى">${icon('refresh', 17)}</button>
+      <div class="calm-icon">${icon('leaf', 21)}</div><div><span class="eyebrow">رسالة اليوم</span><p id="calm-phrase">${escapeHtml(currentPhrase())}</p></div><button class="icon-button" data-action="refresh-phrase" aria-label="عبارة أخرى">${icon('refresh', 17)}</button>
     </section>
     <section class="quiet-strip">
       <div class="quiet-strip-icon">${icon('leaf', 21)}</div><div><strong>فاصل سكون</strong><p>دقائق بسيطة تعيد التوازن بين مهامك.</p></div><button class="round-arrow" data-action="quiet-offer" aria-label="ابدأ فاصل سكون">${icon('arrow', 18)}</button>
@@ -295,6 +295,7 @@ function settingsMarkup() {
       <div class="setting-row"><div><strong>نغمة لطيفة عند انتهاء المؤقت</strong><small>تبقى مغلقة افتراضياً حتى تختار تشغيلها.</small></div><label class="switch"><input type="checkbox" data-setting="sound" ${state.settings.sound ? 'checked' : ''}><span></span></label></div>
       <div class="setting-row"><div><strong>مظهر التطبيق</strong><small>اختر اللون الذي يريح عينيك.</small></div><select data-setting="theme"><option value="dark" ${state.settings.theme === 'dark' ? 'selected' : ''}>كحلي ليلي</option><option value="emerald" ${state.settings.theme === 'emerald' ? 'selected' : ''}>زمردي هادئ</option><option value="light" ${state.settings.theme === 'light' ? 'selected' : ''}>أبيض هادئ</option></select></div>
       <div class="setting-row"><div><strong>إشعار انتهاء التركيز</strong><small>إشعار محلي اختياري على Android عند انتهاء المؤقت.</small></div><label class="switch"><input type="checkbox" data-setting="notifications" ${state.settings.notifications ? 'checked' : ''}><span></span></label></div>
+      <div class="setting-row"><div><strong>ويدجت الشاشة الرئيسية</strong><small>بعد تثبيت التطبيق، افتح قائمة الأدوات في هاتفك وأضف ويدجت «وقتي» لعرض الساعة والنية وأولوياتك.</small></div><span class="widget-hint">Android</span></div>
     </section>
     <section class="section-card privacy-card"><span class="eyebrow">بياناتك ملكك</span><h2>الخصوصية والنسخ الاحتياطي</h2><p>كل بياناتك محفوظة على هذا الجهاز فقط. لا يوجد تسجيل دخول أو إرسال إلى خادم.</p>
       <div class="backup-actions"><button class="secondary-button" data-action="export-encrypted">${icon('download', 17)} تصدير نسخة مشفرة</button><button class="secondary-button" data-action="import-encrypted">${icon('upload', 17)} استعادة نسخة مشفرة</button></div>
@@ -327,6 +328,8 @@ function render() {
   </div>`;
   updateClock();
   updateFocusTimer();
+  const widgetDay = ensureToday();
+  syncHomeWidget({ intention: widgetDay.intention || '', tasks: todayTasks().filter((task) => !task.completedAt).slice(0, 3).map((task) => task.title) }).catch(() => undefined);
 }
 
 function updateClock() {
@@ -814,6 +817,7 @@ function setupEvents() {
     }
     state.settings[setting] = value;
     saveState();
+    if (setting === 'notifications' && !value) cancelFocusNotification();
     if (setting === 'focusMinutes') {
       pauseFocus();
       focusRemaining = value * 60;
