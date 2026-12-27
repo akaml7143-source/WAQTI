@@ -40,7 +40,7 @@ const defaultState = () => ({
   tasks: [], days: {}, moments: [],
   focusTimer: { endAt: null, remainingSeconds: null, totalSeconds: null },
   quietTimer: null,
-  settings: { clockMode: 'both', focusMinutes: 25, quietMinutes: 3, autoBreak: true, sound: false, theme: 'dark', notifications: false }
+  settings: { clockMode: 'both', focusMinutes: 25, quietMinutes: 3, autoBreak: true, sound: false, theme: 'dark', notifications: false, dailyMessage: true }
 });
 
 function loadState() {
@@ -234,7 +234,7 @@ function homeMarkup() {
         <button class="icon-button reset-button" data-action="reset-focus" aria-label="إعادة ضبط المؤقت">${icon('refresh', 19)}</button>
       </div>
     </section>
-    <section class="calm-card">
+    <section class="calm-card" ${state.settings.dailyMessage === false ? 'hidden' : ''}>
       <div class="calm-icon">${icon('leaf', 21)}</div><div><span class="eyebrow">رسالة اليوم</span><p id="calm-phrase">${escapeHtml(currentPhrase())}</p></div><button class="icon-button" data-action="refresh-phrase" aria-label="عبارة أخرى">${icon('refresh', 17)}</button>
     </section>
     <section class="quiet-strip">
@@ -298,6 +298,7 @@ function settingsMarkup() {
       <div class="setting-row"><div><strong>اقتراح السكون بعد الإنجاز</strong><small>يمكنك قبول الفاصل أو تجاوزه دائماً.</small></div><label class="switch"><input type="checkbox" data-setting="autoBreak" ${state.settings.autoBreak ? 'checked' : ''}><span></span></label></div>
       <div class="setting-row"><div><strong>نغمة لطيفة عند انتهاء المؤقت</strong><small>تبقى مغلقة افتراضياً حتى تختار تشغيلها.</small></div><label class="switch"><input type="checkbox" data-setting="sound" ${state.settings.sound ? 'checked' : ''}><span></span></label></div>
       <div class="setting-row"><div><strong>مظهر التطبيق</strong><small>اختر اللون الذي يريح عينيك.</small></div><select data-setting="theme"><option value="dark" ${state.settings.theme === 'dark' ? 'selected' : ''}>كحلي ليلي</option><option value="emerald" ${state.settings.theme === 'emerald' ? 'selected' : ''}>زمردي هادئ</option><option value="light" ${state.settings.theme === 'light' ? 'selected' : ''}>أبيض هادئ</option></select></div>
+      <div class="setting-row"><div><strong>إظهار رسالة اليوم</strong><small>عبارة هادئة واحدة يمكنك إظهارها أو إخفاؤها.</small></div><label class="switch"><input type="checkbox" data-setting="dailyMessage" ${state.settings.dailyMessage !== false ? 'checked' : ''}><span></span></label></div>
       <div class="setting-row"><div><strong>إشعار انتهاء التركيز</strong><small>إشعار محلي اختياري على Android عند انتهاء المؤقت.</small></div><label class="switch"><input type="checkbox" data-setting="notifications" ${state.settings.notifications ? 'checked' : ''}><span></span></label></div>
       <div class="setting-row"><div><strong>ويدجت الشاشة الرئيسية</strong><small>بعد تثبيت التطبيق، افتح قائمة الأدوات في هاتفك وأضف ويدجت «وقتي» لعرض الساعة والنية وأولوياتك.</small></div><span class="widget-hint">Android</span></div>
     </section>

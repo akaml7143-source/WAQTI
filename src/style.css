@@ -373,3 +373,8 @@ html[data-theme="light"] .setting-row strong, html[data-theme="light"] .section-
 html[data-theme="light"] .clock-fullscreen-dialog { background:radial-gradient(circle at 50% 35%,#d6ece7 0,#f1f7f4 65%,#e6f0ec 100%); }
 html[data-theme="light"] .fullscreen-clock-time { color:#145e5b; text-shadow:none; }
 html[data-theme="light"] .fullscreen-clock-date, html[data-theme="light"] .clock-fullscreen-dialog p { color:#536f70; }
+
+.clock-awake-toggle { display:inline-flex; align-items:center; gap:9px; margin-top:38px; padding:11px 15px; border:1px solid rgba(132,221,218,.22); border-radius:14px; color:#c7e9e6; background:rgba(84,225,208,.07); font-size:12px; }
+.clock-awake-toggle input { width:17px; height:17px; accent-color:#54e1d0; }
+html[data-theme="light"] .clock-awake-toggle { color:#245b59; border-color:rgba(8,127,120,.25); background:rgba(8,127,120,.06); }
+html[data-theme="light"] .clock-awake-toggle input { accent-color:#087f78; }
