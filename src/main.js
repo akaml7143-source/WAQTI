@@ -70,7 +70,7 @@ let timerInterval = null;
 let focusTotal = Number(state.focusTimer.totalSeconds) || state.settings.focusMinutes * 60;
 let focusEndAt = Number(state.focusTimer.endAt) || null;
 let focusRunning = Boolean(focusEndAt && focusEndAt > Date.now());
-let focusRemaining = focusRunning ? Math.max(0, Math.ceil((focusEndAt - Date.now()) / 1000)) : (Number(state.focusTimer.remainingSeconds) >= 0 ? Number(state.focusTimer.remainingSeconds) : focusTotal);
+let focusRemaining = focusRunning ? Math.max(0, Math.ceil((focusEndAt - Date.now()) / 1000)) : (state.focusTimer.remainingSeconds !== null && Number.isFinite(Number(state.focusTimer.remainingSeconds)) ? Number(state.focusTimer.remainingSeconds) : focusTotal);
 if (focusEndAt && focusEndAt <= Date.now()) focusRemaining = 0;
 let quietInterval = null, quietRemaining = 0, quietTotal = 0, quietStartedAt = 0, quietEndAt = null, quietKind = 'breathing';
 let backupMode = 'export', pendingBackupFile = null;
@@ -634,6 +634,72 @@ function importData(file) {
   reader.readAsText(file);
 }
 
+function openBackupDialog(mode, file = null) {
+  backupMode = mode;
+  pendingBackupFile = file;
+  $('#backup-form').reset();
+  const exporting = mode === 'export';
+  $('#backup-dialog-title').textContent = exporting ? 'تشفير نسخة وقتي الاحتياطية' : 'استعادة نسخة وقتي المشفرة';
+  $('#backup-dialog-description').textContent = exporting
+    ? 'أنشئ كلمة مرور من عشرة أحرف على الأقل واحتفظ بها؛ لن نستطيع استعادة النسخة دونها.'
+    : 'أدخل كلمة المرور التي استُخدمت عند إنشاء هذه النسخة.';
+  $('#backup-confirm-wrap').hidden = !exporting;
+  $('#backup-confirm').required = exporting;
+  $('#backup-submit').textContent = exporting ? 'تشفير وتنزيل' : 'فك التشفير والاستعادة';
+  $('#backup-dialog').showModal();
+}
+
+async function processEncryptedBackup(event) {
+  event.preventDefault();
+  const password = $('#backup-password').value;
+  try {
+    if (backupMode === 'export') {
+      if (password.length < 10) throw new Error('كلمة المرور يجب ألا تقل عن عشرة أحرف.');
+      if (password !== $('#backup-confirm').value) throw new Error('كلمتا المرور غير متطابقتين.');
+      await downloadEncryptedBackup(state, todayKey(), password);
+      $('#backup-dialog').close();
+      toast('تم إنشاء نسخة احتياطية مشفرة. احتفظ بكلمة المرور.');
+      return;
+    }
+    if (!pendingBackupFile) throw new Error('اختر ملف النسخة الاحتياطية أولاً.');
+    const imported = await readEncryptedBackup(pendingBackupFile, password);
+    pauseFocus();
+    state = {
+      ...defaultState(), ...imported,
+      tasks: imported.tasks,
+      days: imported.days || {},
+      moments: Array.isArray(imported.moments) ? imported.moments : [],
+      focusTimer: { ...defaultState().focusTimer, ...(imported.focusTimer || {}) },
+      settings: { ...defaultState().settings, ...(imported.settings || {}) }
+    };
+    saveState();
+    focusTotal = state.settings.focusMinutes * 60;
+    focusRemaining = focusTotal;
+    focusEndAt = null;
+    activeTab = 'today';
+    $('#backup-dialog').close();
+    render();
+    toast('تم فك التشفير واستعادة بياناتك بنجاح.');
+  } catch (error) {
+    toast(error.message || 'تعذرت استعادة النسخة المشفرة.');
+  }
+}
+
+function saveIntention() {
+  ensureToday().intention = $('#intention-input')?.value.trim() || '';
+  saveState();
+  toast('حُفظت نية اليوم.');
+}
+
+function addMoment() {
+  const text = $('#moment-text')?.value.trim();
+  if (!text) return;
+  state.moments.push({ id: uid(), text, date: todayKey(), createdAt: Date.now() });
+  saveState();
+  render();
+  toast('حُفظت اللحظة في دفترك.');
+}
+
 function handleClick(event) {
   const tab = event.target.closest('[data-tab]');
   if (tab) {
@@ -649,6 +715,15 @@ function handleClick(event) {
   switch (action) {
     case 'go-home': event.preventDefault(); activeTab = 'today'; render(); break;
     case 'go-settings': activeTab = 'settings'; render(); break;
+    case 'save-intention': saveIntention(); break;
+    case 'toggle-light-day': { const day = ensureToday(); day.lightMode = !day.lightMode; saveState(); render(); break; }
+    case 'clock-fullscreen': $('#clock-fullscreen-dialog').showModal(); updateClock(); break;
+    case 'export-encrypted': openBackupDialog('export'); break;
+    case 'import-encrypted': $('#import-file').click(); break;
+    case 'delete-moment': {
+      state.moments = state.moments.filter((moment) => moment.id !== id);
+      saveState(); render(); toast('حُذفت اللحظة من الدفتر.'); break;
+    }
     case 'open-task': openTaskDialog(); break;
     case 'close-dialog': button.closest('dialog')?.close(); break;
     case 'toggle-task': toggleTask(id); break;
@@ -662,10 +737,10 @@ function handleClick(event) {
       break;
     }
     case 'toggle-focus': focusRunning ? pauseFocus() : startFocus(); break;
-    case 'reset-focus': pauseFocus(); focusRemaining = focusTotal; updateFocusTimer(); break;
+    case 'reset-focus': resetFocus(); break;
     case 'set-focus': setFocus(Number(button.dataset.value)); break;
     case 'quiet-offer': $('#quiet-offer-dialog').showModal(); break;
-    case 'start-quiet': startQuiet(); break;
+    case 'start-quiet': startQuiet(button.dataset.kind || 'breathing'); break;
     case 'stop-quiet': finishQuiet(false); break;
     case 'refresh-phrase': {
       const phrase = phrases[Math.floor(Math.random() * phrases.length)];
@@ -679,8 +754,7 @@ function handleClick(event) {
       day.reflection = $('#reflection-input')?.value.trim() || '';
       saveState(); toast('حُفظت ملاحظتك لهذا اليوم.'); break;
     }
-    case 'export-data': exportData(); break;
-    case 'import-data': $('#import-file').click(); break;
+
     case 'clear-data': {
       if (window.confirm('سيتم حذف المهام والتقييمات والسجل والإعدادات المحفوظة على هذا الجهاز. هل أنشأت نسخة احتياطية وتريد المتابعة؟')) {
         localStorage.removeItem(STORAGE_KEY);
@@ -688,6 +762,8 @@ function handleClick(event) {
         pauseFocus();
         focusRemaining = state.settings.focusMinutes * 60;
         focusTotal = focusRemaining;
+        focusEndAt = null;
+        state.focusTimer = { endAt: null, remainingSeconds: focusRemaining, totalSeconds: focusTotal };
         activeTab = 'today';
         render();
         toast('حُذفت البيانات المحلية.');
@@ -706,6 +782,11 @@ function setupEvents() {
     } else if (event.target.id === 'rating-form') {
       event.preventDefault();
       finishRating(false);
+    } else if (event.target.id === 'moment-form') {
+      event.preventDefault();
+      addMoment();
+    } else if (event.target.id === 'backup-form') {
+      processEncryptedBackup(event);
     }
   });
   document.addEventListener('click', (event) => {
@@ -722,19 +803,39 @@ function setupEvents() {
     const value = event.target.type === 'checkbox' ? event.target.checked
       : ['focusMinutes', 'quietMinutes'].includes(setting) ? Number(event.target.value)
       : event.target.value;
+    if (setting === 'notifications' && value) {
+      requestNotificationPermission().then((granted) => {
+        state.settings.notifications = granted;
+        saveState();
+        render();
+        toast(granted ? 'تم تفعيل إشعار انتهاء التركيز.' : 'لم تُمنح صلاحية الإشعارات؛ بقي المؤقت يعمل داخل التطبيق.');
+      });
+      return;
+    }
     state.settings[setting] = value;
     saveState();
     if (setting === 'focusMinutes') {
       pauseFocus();
       focusRemaining = value * 60;
       focusTotal = focusRemaining;
+      focusEndAt = null;
+      state.focusTimer = { endAt: null, remainingSeconds: focusRemaining, totalSeconds: focusTotal };
+      saveState();
     }
     render();
     toast('تم حفظ الإعداد.');
   });
   $('#import-file').addEventListener('change', (event) => {
-    importData(event.target.files?.[0]);
+    const file = event.target.files?.[0];
+    if (file) openBackupDialog('import', file);
     event.target.value = '';
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      syncFocusTimer();
+      syncQuietTimer();
+      updateClock();
+    }
   });
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') {
@@ -749,7 +850,10 @@ setupDialogs();
 setupEvents();
 ensureToday();
 render();
+syncFocusTimer();
 setInterval(updateClock, 1000);
+setInterval(syncFocusTimer, 500);
+if (state.settings.notifications) scheduleFocusNotification(focusEndAt, true);
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => undefined));
 }
