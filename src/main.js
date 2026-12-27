@@ -303,8 +303,8 @@ function settingsMarkup() {
       <div class="setting-row"><div><strong>ويدجت الشاشة الرئيسية</strong><small>بعد تثبيت التطبيق، افتح قائمة الأدوات في هاتفك وأضف ويدجت «وقتي» لعرض الساعة والنية وأولوياتك.</small></div><span class="widget-hint">Android</span></div>
     </section>
     <section class="section-card privacy-card"><span class="eyebrow">بياناتك ملكك</span><h2>الخصوصية والنسخ الاحتياطي</h2><p>كل بياناتك محفوظة على هذا الجهاز فقط. لا يوجد تسجيل دخول أو إرسال إلى خادم.</p>
-      <div class="backup-actions"><button class="secondary-button" data-action="export-encrypted">${icon('download', 17)} تصدير نسخة مشفرة</button><button class="secondary-button" data-action="import-encrypted">${icon('upload', 17)} استعادة نسخة مشفرة</button></div>
-      <p class="privacy-hint">تُشفّر النسخة بكلمة مرور تختارها. لا يمكن استعادتها دون كلمة المرور نفسها.</p>
+      <div class="backup-actions"><button class="secondary-button" data-action="export-encrypted">${icon('download', 17)} تصدير نسخة مشفرة</button><button class="secondary-button" data-action="import-encrypted">${icon('upload', 17)} استعادة نسخة احتياطية</button></div>
+      <p class="privacy-hint">تُشفّر النسخة الجديدة بكلمة مرور تختارها. ويمكن استعادة ملفات JSON من النسخة التجريبية السابقة أيضاً.</p>
       <button class="danger-text-button" data-action="clear-data">${icon('trash', 16)} حذف بيانات التطبيق من هذا الجهاز</button>
       <p class="privacy-hint">احفظ نسخة احتياطية قبل حذف التطبيق أو بيانات المتصفح.</p>
     </section>
@@ -620,21 +620,29 @@ function importData(file) {
     try {
       const parsed = JSON.parse(String(reader.result));
       const imported = parsed?.data || parsed;
-      if (!Array.isArray(imported.tasks) || typeof imported.days !== 'object' || !imported.settings) throw new Error('invalid');
+      if (!Array.isArray(imported.tasks) || !imported.days || typeof imported.days !== 'object' || !imported.settings) {
+        throw new Error('invalid');
+      }
+
+      pauseFocus();
       state = {
         ...defaultState(),
         ...imported,
         tasks: imported.tasks,
         days: imported.days || {},
+        moments: Array.isArray(imported.moments) ? imported.moments : [],
+        focusTimer: { ...defaultState().focusTimer },
         settings: { ...defaultState().settings, ...imported.settings }
       };
+      focusTotal = state.settings.focusMinutes * 60;
+      focusRemaining = focusTotal;
+      focusEndAt = null;
+      focusRunning = false;
+      state.focusTimer = { endAt: null, remainingSeconds: focusRemaining, totalSeconds: focusTotal };
       saveState();
-      pauseFocus();
-      focusRemaining = state.settings.focusMinutes * 60;
-      focusTotal = focusRemaining;
       activeTab = 'today';
       render();
-      toast('تم استيراد النسخة الاحتياطية بنجاح.');
+      toast('تم استيراد النسخة القديمة بنجاح.');
     } catch {
       toast('الملف غير صالح أو لا يحتوي نسخة وقتي.');
     }
@@ -846,7 +854,10 @@ function setupEvents() {
   });
   $('#import-file').addEventListener('change', (event) => {
     const file = event.target.files?.[0];
-    if (file) openBackupDialog('import', file);
+    if (file) {
+      if (file.name.toLowerCase().endsWith('.waqti')) openBackupDialog('import', file);
+      else importData(file);
+    }
     event.target.value = '';
   });
   $('#clock-fullscreen-dialog').addEventListener('close', () => {
