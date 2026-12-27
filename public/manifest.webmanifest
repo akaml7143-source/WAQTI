@@ -1,0 +1,18 @@
+{
+  "id": "/",
+  "name": "وقتي | WAQTI",
+  "short_name": "وقتي",
+  "description": "وقتك ليس سباقاً؛ مساحة للإنجاز والسكينة والبركة.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#10172e",
+  "theme_color": "#11182f",
+  "icons": [
+    { "src": "./icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

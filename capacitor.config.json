@@ -1,0 +1,6 @@
+{
+  "appId": "com.waqti.app",
+  "appName": "وقتي",
+  "webDir": "dist",
+  "bundledWebRuntime": false
+}
