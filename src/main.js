@@ -378,11 +378,13 @@ function toast(message) {
 function setupDialogs() {
   if ($('#task-dialog')) return;
   document.body.insertAdjacentHTML('beforeend', `
-    <dialog class="app-dialog" id="task-dialog"><form id="task-form"><div class="dialog-top"><span class="eyebrow">خطوة واحدة تكفي</span><button type="button" class="icon-button" data-action="close-dialog" aria-label="إغلاق">×</button></div><h2 id="task-dialog-title">أضف مهمة مهمة</h2><label class="field-label" for="task-title">ما الذي تريد إنجازه؟</label><input id="task-title" maxlength="100" required placeholder="اكتب المهمة هنا"><label class="field-label" for="task-note">ملاحظة (اختيارية)</label><textarea id="task-note" maxlength="240" rows="2" placeholder="تفصيل يساعدك على البدء…"></textarea><div class="dialog-actions"><button class="primary-button" type="submit">حفظ المهمة</button><button class="secondary-button" type="button" data-action="close-dialog">إلغاء</button></div></form></dialog>
+    <dialog class="app-dialog" id="task-dialog"><form id="task-form"><div class="dialog-top"><span class="eyebrow">خطوة واحدة تكفي</span><button type="button" class="icon-button" data-action="close-dialog" aria-label="إغلاق">×</button></div><h2 id="task-dialog-title">أضف مهمة مهمة</h2><label class="field-label" for="task-title">ما الذي تريد إنجازه؟</label><input id="task-title" maxlength="100" required placeholder="اكتب المهمة هنا"><div class="task-schedule-fields"><div><label class="field-label" for="task-time">وقت اختياري</label><input id="task-time" type="time"></div><div><label class="field-label" for="task-duration">المدة التقريبية</label><select id="task-duration"><option value="15">١٥ دقيقة</option><option value="30" selected>٣٠ دقيقة</option><option value="45">٤٥ دقيقة</option><option value="60">ساعة</option><option value="90">ساعة ونصف</option><option value="120">ساعتان</option></select></div></div><label class="field-label" for="task-note">ملاحظة (اختيارية)</label><textarea id="task-note" maxlength="240" rows="2" placeholder="تفصيل يساعدك على البدء…"></textarea><div class="dialog-actions"><button class="primary-button" type="submit">حفظ المهمة</button><button class="secondary-button" type="button" data-action="close-dialog">إلغاء</button></div></form></dialog>
     <dialog class="app-dialog rating-dialog" id="rating-dialog"><form id="rating-form"><div class="dialog-top"><span class="eyebrow">الرضا بعد الإنجاز</span><button type="button" class="icon-button" data-action="close-dialog" aria-label="إغلاق">×</button></div><h2>كيف تشعر تجاه إنجازك؟</h2><p class="dialog-description">لا يوجد تقييم صحيح أو خاطئ. اختر ما يعبر عن شعورك.</p><div class="rating-options" role="group" aria-label="مستوى الرضا"><button type="button" data-rate="1">١</button><button type="button" data-rate="2">٢</button><button type="button" data-rate="3">٣</button><button type="button" data-rate="4">٤</button><button type="button" data-rate="5">٥</button></div><div id="rating-caption" class="rating-caption">اختر درجة رضاك</div><label class="field-label" for="rating-note">كلمة لنفسك (اختيارية)</label><textarea id="rating-note" rows="2" maxlength="240" placeholder="ما الذي سار بشكل جيد؟"></textarea><div class="dialog-actions"><button class="primary-button" type="submit">حفظ التقييم</button><button class="secondary-button" type="button" data-action="skip-rating">تجاوز</button></div></form></dialog>
-    <dialog class="app-dialog quiet-offer-dialog" id="quiet-offer-dialog"><div class="quiet-offer-symbol">${icon('leaf', 27)}</div><span class="eyebrow">فاصل سكون</span><h2>خذ فسحة قصيرة لنفسك؟</h2><p class="dialog-description">ثلاث دقائق من الهدوء قد تجعل ما يليها أخف. يمكنك البدء أو المتابعة دون فاصل.</p><div class="dialog-actions"><button class="primary-button" data-action="start-quiet">ابدأ السكون</button><button class="secondary-button" data-action="close-dialog">ليس الآن</button></div></dialog>
+    <dialog class="app-dialog quiet-offer-dialog" id="quiet-offer-dialog"><div class="quiet-offer-symbol">${icon('leaf', 27)}</div><span class="eyebrow">فاصل سكون</span><h2>اختر فسحتك</h2><p class="dialog-description">لا توجد طريقة واحدة للراحة. اختر ما يناسب هذه اللحظة.</p><div class="quiet-kind-options"><button data-action="start-quiet" data-kind="breathing">تنفس هادئ</button><button data-action="start-quiet" data-kind="dhikr">ذكر وطمأنينة</button><button data-action="start-quiet" data-kind="screen">استراحة من الشاشة</button><button data-action="start-quiet" data-kind="silence">سكون صامت</button><button data-action="start-quiet" data-kind="free">استراحة حرة</button></div><div class="dialog-actions"><button class="secondary-button" data-action="close-dialog">ليس الآن</button></div></dialog>
     <dialog class="app-dialog quiet-timer-dialog" id="quiet-timer-dialog"><div class="quiet-offer-symbol">${icon('leaf', 27)}</div><span class="eyebrow">كن هنا… الآن</span><h2>فاصل سكون</h2><p class="quiet-breath-text">تنفّس بهدوء، واترك هذه الدقائق لك.</p><div id="quiet-time" class="quiet-time">03:00</div><div class="breath-orb"><span></span></div><div class="dialog-actions"><button class="secondary-button" data-action="stop-quiet">إنهاء الفاصل</button></div></dialog>
-    <input type="file" id="import-file" accept="application/json,.json" hidden>
+    <dialog class="app-dialog backup-dialog" id="backup-dialog"><form id="backup-form"><div class="dialog-top"><span class="eyebrow">خصوصية بياناتك</span><button type="button" class="icon-button" data-action="close-dialog" aria-label="إغلاق">×</button></div><h2 id="backup-dialog-title">نسخة وقتي المشفرة</h2><p class="dialog-description" id="backup-dialog-description">اختر كلمة مرور قوية واحتفظ بها في مكان آمن؛ لا يمكن استعادة النسخة دونها.</p><label class="field-label" for="backup-password">كلمة المرور</label><input id="backup-password" type="password" minlength="10" autocomplete="new-password" required placeholder="عشرة أحرف على الأقل"><div id="backup-confirm-wrap"><label class="field-label" for="backup-confirm">تأكيد كلمة المرور</label><input id="backup-confirm" type="password" minlength="10" autocomplete="new-password" placeholder="أعد كتابة كلمة المرور"></div><div class="dialog-actions"><button class="primary-button" type="submit" id="backup-submit">تشفير وتنزيل</button><button class="secondary-button" type="button" data-action="close-dialog">إلغاء</button></div></form></dialog>
+    <dialog class="app-dialog clock-fullscreen-dialog" id="clock-fullscreen-dialog"><button class="icon-button" data-action="close-dialog" aria-label="إغلاق الساعة">×</button><div class="fullscreen-clock-time" id="fullscreen-clock-time">--:--:--</div><div class="fullscreen-clock-date" id="fullscreen-clock-date"></div><p>خذ وقتك… وعش هذه اللحظة بوعي.</p></dialog>
+    <input type="file" id="import-file" accept=".waqti,.json,application/json" hidden>
   `);
 }
 
@@ -392,6 +394,8 @@ function openTaskDialog(task = null) {
   $('#task-dialog-title').textContent = task ? 'عدّل المهمة' : 'أضف مهمة مهمة';
   $('#task-title').value = task?.title || '';
   $('#task-note').value = task?.note || '';
+  $('#task-time').value = task?.startTime || '';
+  $('#task-duration').value = String(task?.durationMinutes || 30);
   $('#task-dialog').showModal();
   setTimeout(() => $('#task-title').focus(), 60);
 }
@@ -422,12 +426,14 @@ function addTask(form) {
   const title = $('#task-title').value.trim();
   if (!title) return;
   const note = $('#task-note').value.trim();
+  const startTime = $('#task-time').value || '';
+  const durationMinutes = Number($('#task-duration').value) || 30;
   const editId = form.dataset.editId;
   if (editId) {
     const task = state.tasks.find((item) => item.id === editId);
-    if (task) Object.assign(task, { title, note });
+    if (task) Object.assign(task, { title, note, startTime, durationMinutes });
   } else {
-    state.tasks.push({ id: uid(), title, note, date: todayKey(), createdAt: Date.now(), completedAt: null, completedDate: null, satisfaction: null, satisfactionNote: '' });
+    state.tasks.push({ id: uid(), title, note, startTime, durationMinutes, date: todayKey(), createdAt: Date.now(), completedAt: null, completedDate: null, satisfaction: null, satisfactionNote: '' });
   }
   saveState();
   $('#task-dialog').close();
