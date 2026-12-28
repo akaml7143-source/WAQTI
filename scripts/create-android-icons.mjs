@@ -17,7 +17,7 @@ await fs.access(source);
 async function makeLauncherIcon(size, output) {
   await sharp(source)
     .rotate()
-    .resize(size, size, { fit: 'contain', background: '#11182f' })
+    .resize(size, size, { fit: 'contain', background: '#F5EBD8' })
     .png()
     .toFile(output);
 }
@@ -30,7 +30,7 @@ async function makeAdaptiveForeground(canvasSize, output) {
     .rotate()
     .resize(artworkSize, artworkSize, {
       fit: 'contain',
-      background: { r: 17, g: 24, b: 47, alpha: 1 }
+      background: { r: 245, g: 235, b: 216, alpha: 1 }
     })
     .png()
     .toBuffer();

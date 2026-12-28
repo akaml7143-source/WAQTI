@@ -41,13 +41,16 @@ const defaultState = () => ({
   tasks: [], days: {}, moments: [], habits: [],
   focusTimer: { endAt: null, remainingSeconds: null, totalSeconds: null },
   quietTimer: null,
-  settings: { clockMode: 'both', focusMinutes: 25, quietMinutes: 3, autoBreak: true, sound: false, theme: 'dark', notifications: false, dailyMessage: true, fontSize: 'medium', reducedMotion: false, ambientSound: 'rain', ambientVolume: 28 }
+  settings: { clockMode: 'both', focusMinutes: 25, quietMinutes: 3, autoBreak: true, sound: false, theme: 'ivory', notifications: false, dailyMessage: true, fontSize: 'medium', reducedMotion: false, ambientSound: 'rain', ambientVolume: 28 }
 });
 
 function loadState() {
   try {
     const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
     if (!parsed || typeof parsed !== 'object') return defaultState();
+    const settings = { ...defaultState().settings, ...(parsed.settings || {}) };
+    // Migrate the former default navy theme to the newly requested ivory/black/gold palette.
+    if (!parsed.settings?.theme || parsed.settings.theme === 'dark') settings.theme = 'ivory';
     return {
       ...defaultState(),
       ...parsed,
@@ -57,7 +60,7 @@ function loadState() {
       habits: Array.isArray(parsed.habits) ? parsed.habits : [],
       focusTimer: { ...defaultState().focusTimer, ...(parsed.focusTimer || {}) },
       quietTimer: parsed.quietTimer || null,
-      settings: { ...defaultState().settings, ...(parsed.settings || {}) }
+      settings
     };
   } catch {
     return defaultState();
@@ -315,7 +318,7 @@ function settingsMarkup() {
       <div class="setting-row"><div><strong>مدة فاصل السكون</strong><small>اختر استراحة قصيرة بين المهام.</small></div><select data-setting="quietMinutes"><option value="1" ${state.settings.quietMinutes === 1 ? 'selected' : ''}>دقيقة واحدة</option><option value="3" ${state.settings.quietMinutes === 3 ? 'selected' : ''}>٣ دقائق</option><option value="5" ${state.settings.quietMinutes === 5 ? 'selected' : ''}>٥ دقائق</option><option value="10" ${state.settings.quietMinutes === 10 ? 'selected' : ''}>١٠ دقائق</option></select></div>
       <div class="setting-row"><div><strong>اقتراح السكون بعد الإنجاز</strong><small>يمكنك قبول الفاصل أو تجاوزه دائماً.</small></div><label class="switch"><input type="checkbox" data-setting="autoBreak" ${state.settings.autoBreak ? 'checked' : ''}><span></span></label></div>
       <div class="setting-row"><div><strong>نغمة لطيفة عند انتهاء المؤقت</strong><small>تبقى مغلقة افتراضياً حتى تختار تشغيلها.</small></div><label class="switch"><input type="checkbox" data-setting="sound" ${state.settings.sound ? 'checked' : ''}><span></span></label></div>
-      <div class="setting-row"><div><strong>مظهر التطبيق</strong><small>اختر اللون الذي يريح عينيك.</small></div><select data-setting="theme"><option value="dark" ${state.settings.theme === 'dark' ? 'selected' : ''}>كحلي ليلي</option><option value="emerald" ${state.settings.theme === 'emerald' ? 'selected' : ''}>زمردي هادئ</option><option value="light" ${state.settings.theme === 'light' ? 'selected' : ''}>أبيض هادئ</option></select></div>
+      <div class="setting-row"><div><strong>مظهر التطبيق</strong><small>اختر اللون الذي يريح عينيك.</small></div><select data-setting="theme"><option value="ivory" ${state.settings.theme === 'ivory' ? 'selected' : ''}>عاجي وأسود وذهبي</option><option value="dark" ${state.settings.theme === 'dark' ? 'selected' : ''}>كحلي ليلي</option><option value="emerald" ${state.settings.theme === 'emerald' ? 'selected' : ''}>زمردي هادئ</option><option value="light" ${state.settings.theme === 'light' ? 'selected' : ''}>أبيض هادئ</option></select></div>
       <div class="setting-row"><div><strong>حجم الخط</strong><small>اختر قراءة أريح على شاشتك.</small></div><select data-setting="fontSize"><option value="small" ${state.settings.fontSize === 'small' ? 'selected' : ''}>صغير</option><option value="medium" ${state.settings.fontSize === 'medium' ? 'selected' : ''}>متوسط</option><option value="large" ${state.settings.fontSize === 'large' ? 'selected' : ''}>كبير</option></select></div>
       <div class="setting-row"><div><strong>تقليل الحركة</strong><small>إيقاف الحركات الزخرفية لتجربة أهدأ.</small></div><label class="switch"><input type="checkbox" data-setting="reducedMotion" ${state.settings.reducedMotion ? 'checked' : ''}><span></span></label></div>
       <div class="setting-row"><div><strong>إظهار رسالة اليوم</strong><small>عبارة هادئة واحدة يمكنك إظهارها أو إخفاؤها.</small></div><label class="switch"><input type="checkbox" data-setting="dailyMessage" ${state.settings.dailyMessage !== false ? 'checked' : ''}><span></span></label></div>
