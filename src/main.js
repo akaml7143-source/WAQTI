@@ -1,5 +1,6 @@
 import './style.css';
 import { timelineMarkup, weeklySummaryMarkup, momentsMarkup, downloadEncryptedBackup, readEncryptedBackup, requestNotificationPermission, scheduleFocusNotification, cancelFocusNotification, syncHomeWidget, setKeepAwake } from './enhancements.js';
+import { moodCheckinMarkup, dayMapMarkup, habitsMarkup, studioMarkup, barakahMarkup, monthlyMemoryMarkup, moreMarkup, downloadMonthlyReport, playAmbientSound, stopAmbientSound } from './features.js';
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const STORAGE_KEY = 'waqti.data.v1';
@@ -37,10 +38,10 @@ const phrases = [
 ];
 
 const defaultState = () => ({
-  tasks: [], days: {}, moments: [],
+  tasks: [], days: {}, moments: [], habits: [],
   focusTimer: { endAt: null, remainingSeconds: null, totalSeconds: null },
   quietTimer: null,
-  settings: { clockMode: 'both', focusMinutes: 25, quietMinutes: 3, autoBreak: true, sound: false, theme: 'dark', notifications: false, dailyMessage: true }
+  settings: { clockMode: 'both', focusMinutes: 25, quietMinutes: 3, autoBreak: true, sound: false, theme: 'dark', notifications: false, dailyMessage: true, fontSize: 'medium', reducedMotion: false, ambientSound: 'rain', ambientVolume: 28 }
 });
 
 function loadState() {
@@ -53,6 +54,7 @@ function loadState() {
       tasks: Array.isArray(parsed.tasks) ? parsed.tasks : [],
       days: parsed.days && typeof parsed.days === 'object' ? parsed.days : {},
       moments: Array.isArray(parsed.moments) ? parsed.moments : [],
+      habits: Array.isArray(parsed.habits) ? parsed.habits : [],
       focusTimer: { ...defaultState().focusTimer, ...(parsed.focusTimer || {}) },
       quietTimer: parsed.quietTimer || null,
       settings: { ...defaultState().settings, ...(parsed.settings || {}) }
@@ -100,6 +102,8 @@ function ensureToday() {
   if (!Array.isArray(state.days[key].quietSessions)) state.days[key].quietSessions = [];
   if (typeof state.days[key].intention !== 'string') state.days[key].intention = '';
   if (typeof state.days[key].lightMode !== 'boolean') state.days[key].lightMode = false;
+  if (!state.days[key].moodBefore) state.days[key].moodBefore = '';
+  if (!state.days[key].moodAfter) state.days[key].moodAfter = '';
   return state.days[key];
 }
 
@@ -216,6 +220,7 @@ function homeMarkup() {
       <textarea id="intention-input" maxlength="180" rows="2" placeholder="اكتب نيتك بكلمات بسيطة…">${escapeHtml(today.intention || '')}</textarea>
       <div class="intention-actions"><button class="secondary-button" data-action="save-intention">${icon('check', 16)} حفظ النية</button><button class="soft-mode-button ${today.lightMode ? 'selected' : ''}" data-action="toggle-light-day">${icon('leaf', 16)} ${today.lightMode ? 'إيقاف اليوم الخفيف' : 'اليوم الخفيف'}</button></div>
     </section>
+    ${moodCheckinMarkup(today)}
     <section class="section-card tasks-section">
       <div class="section-head"><div><span class="eyebrow">بلا ازدحام</span><h2>أولويات اليوم</h2><p>ثلاث مهام رئيسية تكفي كبداية، والزيادة بيدك.</p></div><span class="count-chip">${formatNumber(tasks.length)} مهام</span></div>
       ${primary.length ? primary.map(taskCard).join('') : `<div class="empty-tasks"><span class="empty-spark">${icon('spark', 22)}</span><strong>اترك مساحة لبداية هادئة</strong><p>أضف مهمة واحدة مهمة، ولا تحتاج إلى ملء القائمة.</p></div>`}
@@ -263,6 +268,7 @@ function harvestMarkup() {
       <div class="metric-card"><span class="metric-icon gold">${icon('heart', 20)}</span><strong>${average === null ? '—' : `${formatNumber(average)} / ٥`}</strong><span>متوسط الرضا</span></div>
       <div class="metric-card"><span class="metric-icon blue">${icon('leaf', 20)}</span><strong>${formatNumber(quiet)}</strong><span>دقائق سكون</span></div>
     </div>
+    ${barakahMarkup(ensureToday(), tasks, quiet, formatNumber)}
     <section class="section-card harvest-card"><div class="section-head"><div><span class="eyebrow">تفاصيل اليوم</span><h2>ما يستحق التقدير</h2></div><span class="date-chip">${dayLabel(todayKey())}</span></div>
       ${tasks.length ? tasks.map((task) => `<div class="harvest-item"><span class="harvest-check">${icon('check', 15)}</span><div><strong>${escapeHtml(task.title)}</strong><small>${task.satisfaction ? `تقييم الرضا: ${'★'.repeat(task.satisfaction)}` : 'أُنجزت دون تقييم'}</small>${task.satisfactionNote ? `<p>${escapeHtml(task.satisfactionNote)}</p>` : ''}</div></div>`).join('') : `<div class="empty-state"><span>${icon('spark', 24)}</span><strong>لم يبدأ الحصاد بعد</strong><p>عندما تنجز شيئاً مهماً، سيظهر هنا. لا يوجد سباق.</p></div>`}
     </section>
@@ -277,6 +283,7 @@ function historyMarkup() {
   const past = unique.filter((key) => key !== todayKey());
   return `<section class="view inner-view">
     <div class="page-intro"><span class="eyebrow">أثر الأيام</span><h1>سجلّك الهادئ</h1><p>احتفظ بذكرى ما أنجزت، دون سلاسل أو أحكام.</p></div>
+    ${monthlyMemoryMarkup(state, todayKey(), formatNumber)}
     <section class="section-card history-card">
       ${past.length ? past.map((key) => {
         const day = state.days[key] || {};
@@ -298,6 +305,8 @@ function settingsMarkup() {
       <div class="setting-row"><div><strong>اقتراح السكون بعد الإنجاز</strong><small>يمكنك قبول الفاصل أو تجاوزه دائماً.</small></div><label class="switch"><input type="checkbox" data-setting="autoBreak" ${state.settings.autoBreak ? 'checked' : ''}><span></span></label></div>
       <div class="setting-row"><div><strong>نغمة لطيفة عند انتهاء المؤقت</strong><small>تبقى مغلقة افتراضياً حتى تختار تشغيلها.</small></div><label class="switch"><input type="checkbox" data-setting="sound" ${state.settings.sound ? 'checked' : ''}><span></span></label></div>
       <div class="setting-row"><div><strong>مظهر التطبيق</strong><small>اختر اللون الذي يريح عينيك.</small></div><select data-setting="theme"><option value="dark" ${state.settings.theme === 'dark' ? 'selected' : ''}>كحلي ليلي</option><option value="emerald" ${state.settings.theme === 'emerald' ? 'selected' : ''}>زمردي هادئ</option><option value="light" ${state.settings.theme === 'light' ? 'selected' : ''}>أبيض هادئ</option></select></div>
+      <div class="setting-row"><div><strong>حجم الخط</strong><small>اختر قراءة أريح على شاشتك.</small></div><select data-setting="fontSize"><option value="small" ${state.settings.fontSize === 'small' ? 'selected' : ''}>صغير</option><option value="medium" ${state.settings.fontSize === 'medium' ? 'selected' : ''}>متوسط</option><option value="large" ${state.settings.fontSize === 'large' ? 'selected' : ''}>كبير</option></select></div>
+      <div class="setting-row"><div><strong>تقليل الحركة</strong><small>إيقاف الحركات الزخرفية لتجربة أهدأ.</small></div><label class="switch"><input type="checkbox" data-setting="reducedMotion" ${state.settings.reducedMotion ? 'checked' : ''}><span></span></label></div>
       <div class="setting-row"><div><strong>إظهار رسالة اليوم</strong><small>عبارة هادئة واحدة يمكنك إظهارها أو إخفاؤها.</small></div><label class="switch"><input type="checkbox" data-setting="dailyMessage" ${state.settings.dailyMessage !== false ? 'checked' : ''}><span></span></label></div>
       <div class="setting-row"><div><strong>إشعار انتهاء التركيز</strong><small>إشعار محلي اختياري على Android عند انتهاء المؤقت.</small></div><label class="switch"><input type="checkbox" data-setting="notifications" ${state.settings.notifications ? 'checked' : ''}><span></span></label></div>
       <div class="setting-row"><div><strong>ويدجت الشاشة الرئيسية</strong><small>بعد تثبيت التطبيق، افتح قائمة الأدوات في هاتفك وأضف ويدجت «وقتي» لعرض الساعة والنية وأولوياتك.</small></div><span class="widget-hint">Android</span></div>
@@ -314,10 +323,16 @@ function settingsMarkup() {
 
 function render() {
   document.documentElement.dataset.theme = state.settings.theme || 'dark';
+  document.documentElement.dataset.fontSize = state.settings.fontSize || 'medium';
+  document.documentElement.dataset.motion = state.settings.reducedMotion ? 'reduced' : 'full';
   const content = activeTab === 'today' ? homeMarkup()
+    : activeTab === 'daymap' ? dayMapMarkup(state.tasks, escapeHtml, formatNumber, todayKey())
+    : activeTab === 'habits' ? habitsMarkup(state.habits, todayKey(), formatNumber)
+    : activeTab === 'studio' ? studioMarkup(state.settings)
     : activeTab === 'harvest' ? harvestMarkup()
     : activeTab === 'moments' ? momentsMarkup(state, escapeHtml, dayLabel, formatNumber)
     : activeTab === 'history' ? historyMarkup()
+    : activeTab === 'more' ? moreMarkup()
     : settingsMarkup();
 
   $('#app').innerHTML = `<div class="app-shell">
@@ -325,10 +340,10 @@ function render() {
     <main class="main-content">${content}</main>
     <nav class="bottom-nav" aria-label="التنقل">
       <button data-tab="today" class="${activeTab === 'today' ? 'active' : ''}">${icon('home', 19)}<span>اليوم</span></button>
-      <button data-tab="harvest" class="${activeTab === 'harvest' ? 'active' : ''}">${icon('spark', 19)}<span>الحصاد</span></button>
-      <button data-tab="moments" class="${activeTab === 'moments' ? 'active' : ''}">${icon('book', 19)}<span>الدفتر</span></button>
-      <button data-tab="history" class="${activeTab === 'history' ? 'active' : ''}">${icon('clock', 19)}<span>السجل</span></button>
-      <button data-tab="settings" class="${activeTab === 'settings' ? 'active' : ''}">${icon('settings', 19)}<span>الإعدادات</span></button>
+      <button data-tab="daymap" class="${activeTab === 'daymap' ? 'active' : ''}">${icon('clock', 19)}<span>الخريطة</span></button>
+      <button data-tab="habits" class="${activeTab === 'habits' ? 'active' : ''}">${icon('check', 19)}<span>العادات</span></button>
+      <button data-tab="studio" class="${activeTab === 'studio' ? 'active' : ''}">${icon('leaf', 19)}<span>السكون</span></button>
+      <button data-tab="more" class="${activeTab === 'more' ? 'active' : ''}">${icon('settings', 19)}<span>المزيد</span></button>
     </nav>
   </div>`;
   updateClock();
@@ -631,6 +646,7 @@ function importData(file) {
         tasks: imported.tasks,
         days: imported.days || {},
         moments: Array.isArray(imported.moments) ? imported.moments : [],
+        habits: Array.isArray(imported.habits) ? imported.habits : [],
         focusTimer: { ...defaultState().focusTimer },
         settings: { ...defaultState().settings, ...imported.settings }
       };
@@ -685,6 +701,7 @@ async function processEncryptedBackup(event) {
       tasks: imported.tasks,
       days: imported.days || {},
       moments: Array.isArray(imported.moments) ? imported.moments : [],
+      habits: Array.isArray(imported.habits) ? imported.habits : [],
       focusTimer: { ...defaultState().focusTimer, ...(imported.focusTimer || {}) },
       settings: { ...defaultState().settings, ...(imported.settings || {}) }
     };
@@ -739,6 +756,53 @@ function handleClick(event) {
     case 'delete-moment': {
       state.moments = state.moments.filter((moment) => moment.id !== id);
       saveState(); render(); toast('حُذفت اللحظة من الدفتر.'); break;
+    }
+    case 'set-mood': {
+      const day = ensureToday();
+      if (button.dataset.stage === 'after') day.moodAfter = button.dataset.mood;
+      else day.moodBefore = button.dataset.mood;
+      saveState(); render(); toast('تم حفظ ملاحظتك عن شعورك.'); break;
+    }
+    case 'toggle-habit': {
+      const habit = state.habits.find((item) => item.id === id);
+      if (!habit) break;
+      habit.logs = habit.logs || {};
+      if (habit.logs[todayKey()]) delete habit.logs[todayKey()];
+      else habit.logs[todayKey()] = true;
+      saveState(); render(); break;
+    }
+    case 'delete-habit': {
+      const habit = state.habits.find((item) => item.id === id);
+      if (habit && window.confirm('حذف عادة «' + habit.title + '»؟')) {
+        state.habits = state.habits.filter((item) => item.id !== id);
+        saveState(); render(); toast('تم حذف العادة.'); 
+      }
+      break;
+    }
+    case 'choose-ambience': {
+      state.settings.ambientSound = button.dataset.sound;
+      saveState(); render(); toast('تم اختيار الصوت. اضغط تشغيل لبدئه.'); break;
+    }
+    case 'play-ambience': {
+      playAmbientSound(state.settings.ambientSound, Number(state.settings.ambientVolume || 28) / 100)
+        .then(() => toast('بدأ الصوت المحيطي.'))
+        .catch((error) => toast(error.message || 'تعذر تشغيل الصوت.'));
+      break;
+    }
+    case 'stop-ambience': stopAmbientSound(); toast('تم إيقاف الصوت.'); break;
+    case 'print-monthly-report':
+      downloadMonthlyReport(state, todayKey(), formatNumber);
+      toast('تم تنزيل تقرير الشهر HTML. افتحه واختر طباعة / حفظ PDF.');
+      break;
+    case 'shift-task': {
+      const task = state.tasks.find((item) => item.id === id);
+      if (task && task.startTime) {
+        const [hours, minutes] = task.startTime.split(':').map(Number);
+        const total = Math.max(0, Math.min(23 * 60 + 45, hours * 60 + minutes + Number(button.dataset.delta)));
+        task.startTime = String(Math.floor(total / 60)).padStart(2, '0') + ':' + String(total % 60).padStart(2, '0');
+        saveState(); render(); toast('تم تعديل وقت المهمة.');
+      }
+      break;
     }
     case 'open-task': openTaskDialog(); break;
     case 'close-dialog': button.closest('dialog')?.close(); break;
@@ -801,6 +865,13 @@ function setupEvents() {
     } else if (event.target.id === 'moment-form') {
       event.preventDefault();
       addMoment();
+    } else if (event.target.id === 'habit-form') {
+      event.preventDefault();
+      const title = $('#habit-title')?.value.trim();
+      if (title) {
+        state.habits.push({ id: uid(), title, createdAt: Date.now(), logs: {} });
+        saveState(); render(); toast('أُضيفت العادة. خذها على مهل.');
+      }
     } else if (event.target.id === 'backup-form') {
       processEncryptedBackup(event);
     }
@@ -827,7 +898,7 @@ function setupEvents() {
     const setting = event.target.dataset.setting;
     if (!setting) return;
     const value = event.target.type === 'checkbox' ? event.target.checked
-      : ['focusMinutes', 'quietMinutes'].includes(setting) ? Number(event.target.value)
+      : ['focusMinutes', 'quietMinutes', 'ambientVolume'].includes(setting) ? Number(event.target.value)
       : event.target.value;
     if (setting === 'notifications' && value) {
       requestNotificationPermission().then((granted) => {
@@ -841,6 +912,7 @@ function setupEvents() {
     state.settings[setting] = value;
     saveState();
     if (setting === 'notifications' && !value) cancelFocusNotification();
+    if (setting === 'ambientVolume') stopAmbientSound();
     if (setting === 'focusMinutes') {
       pauseFocus();
       focusRemaining = value * 60;
