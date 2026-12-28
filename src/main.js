@@ -69,6 +69,7 @@ let activeTab = 'today';
 let ratingTaskId = null;
 let ratingValue = 0;
 let draggedMapTaskId = null;
+let widgetSyncTimer = null;
 let timerInterval = null;
 let focusTotal = Number(state.focusTimer.totalSeconds) || state.settings.focusMinutes * 60;
 let focusEndAt = Number(state.focusTimer.endAt) || null;
@@ -85,11 +86,20 @@ const quietModes = {
  free: { title: 'استراحة حرة', text: 'اختر ما يريحك في هذه اللحظة، دون تعليمات أو استعجال.' }
 };
 
+function scheduleHomeWidgetSync() {
+  if (widgetSyncTimer) clearTimeout(widgetSyncTimer);
+  widgetSyncTimer = setTimeout(() => {
+    widgetSyncTimer = null;
+    const day = state.days[todayKey()] || {};
+    const tasks = todayTasks().filter((task) => !task.completedAt).slice(0, 3).map((task) => task.title);
+    syncHomeWidget({ intention: day.intention || '', tasks }).catch(() => undefined);
+  }, 300);
+}
+
 function saveState() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    const day = state.days[todayKey()] || {};
-    syncHomeWidget({ intention: day.intention || '', tasks: todayTasks().filter((task) => !task.completedAt).slice(0, 3).map((task) => task.title) }).catch(() => undefined);
+    scheduleHomeWidgetSync();
     return true;
   } catch {
     toast('تعذّر الحفظ على الجهاز. صدّر نسخة احتياطية أو حرّر مساحة.');
@@ -349,8 +359,6 @@ function render() {
   </div>`;
   updateClock();
   updateFocusTimer();
-  const widgetDay = ensureToday();
-  syncHomeWidget({ intention: widgetDay.intention || '', tasks: todayTasks().filter((task) => !task.completedAt).slice(0, 3).map((task) => task.title) }).catch(() => undefined);
 }
 
 function updateClock() {
@@ -521,7 +529,7 @@ function startFocus() {
   saveState();
   scheduleFocusNotification(focusEndAt, state.settings.notifications);
   if (timerInterval) clearInterval(timerInterval);
-  timerInterval = setInterval(syncFocusTimer, 500);
+  timerInterval = setInterval(syncFocusTimer, 1000);
   updateFocusTimer();
 }
 
@@ -597,7 +605,7 @@ function startQuiet(kind = 'breathing') {
   $('#quiet-time').textContent = formatTime(quietRemaining);
   $('#quiet-timer-dialog').showModal();
   clearInterval(quietInterval);
-  quietInterval = setInterval(syncQuietTimer, 500);
+  quietInterval = setInterval(syncQuietTimer, 1000);
 }
 
 function finishQuiet(completed = false) {
@@ -615,18 +623,6 @@ function finishQuiet(completed = false) {
   $('#quiet-timer-dialog').close();
   render();
   toast(completed ? 'اكتمل فاصل السكون. أحسنت منح نفسك وقتاً.' : 'تم حفظ وقت السكون الذي أخذته.');
-}
-
-function exportData() {
-  const payload = { app: 'WAQTI', version: 1, exportedAt: new Date().toISOString(), data: state };
-  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = `waqti-backup-${todayKey()}.json`;
-  anchor.click();
-  URL.revokeObjectURL(url);
-  toast('تم تجهيز النسخة الاحتياطية.');
 }
 
 function importData(file) {
@@ -737,7 +733,9 @@ function addMoment() {
 function handleClick(event) {
   const tab = event.target.closest('[data-tab]');
   if (tab) {
-    activeTab = tab.dataset.tab;
+    const nextTab = tab.dataset.tab;
+    if (activeTab === 'studio' && nextTab !== 'studio') stopAmbientSound();
+    activeTab = nextTab;
     render();
     return;
   }
@@ -838,15 +836,25 @@ function handleClick(event) {
 
     case 'clear-data': {
       if (window.confirm('سيتم حذف المهام والتقييمات والسجل والإعدادات المحفوظة على هذا الجهاز. هل أنشأت نسخة احتياطية وتريد المتابعة؟')) {
+        stopAmbientSound();
+        cancelFocusNotification();
+        setKeepAwake(false);
+        if (timerInterval) clearInterval(timerInterval);
+        if (quietInterval) clearInterval(quietInterval);
+        timerInterval = null;
+        quietInterval = null;
+        quietEndAt = null;
+        focusRunning = false;
+        focusEndAt = null;
         localStorage.removeItem(STORAGE_KEY);
         state = defaultState();
-        pauseFocus();
         focusRemaining = state.settings.focusMinutes * 60;
         focusTotal = focusRemaining;
-        focusEndAt = null;
         state.focusTimer = { endAt: null, remainingSeconds: focusRemaining, totalSeconds: focusTotal };
         activeTab = 'today';
+        ensureToday();
         render();
+        scheduleHomeWidgetSync();
         toast('حُذفت البيانات المحلية.');
       }
       break;
@@ -972,11 +980,14 @@ function setupEvents() {
     if (toggle) toggle.checked = false;
   });
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') {
-      syncFocusTimer();
-      syncQuietTimer();
-      updateClock();
+    if (document.visibilityState === 'hidden') {
+      stopAmbientSound();
+      return;
     }
+    syncFocusTimer();
+    syncQuietTimer();
+    updateClock();
+    if ($('#clock-fullscreen-dialog')?.open && $('#clock-keep-awake')?.checked) setKeepAwake(true);
   });
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') {
@@ -992,8 +1003,8 @@ setupEvents();
 ensureToday();
 render();
 syncFocusTimer();
+scheduleHomeWidgetSync();
 setInterval(updateClock, 1000);
-setInterval(syncFocusTimer, 500);
 if (state.settings.notifications) scheduleFocusNotification(focusEndAt, true);
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => undefined));

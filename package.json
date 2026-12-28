@@ -9,7 +9,7 @@
     "preview": "vite preview --host 0.0.0.0",
     "android:sync": "npm run build && npx cap sync android",
     "android:icons": "node scripts/create-android-icons.mjs",
-    "check": "node --check src/main.js && node --check src/enhancements.js && node --check scripts/prepare-assets.mjs && node --check scripts/create-android-icons.mjs && node --check scripts/install-android-widget.mjs"
+    "check": "node --check src/main.js && node --check src/features.js && node --check src/enhancements.js && node --check scripts/prepare-assets.mjs && node --check scripts/create-android-icons.mjs && node --check scripts/install-android-widget.mjs && node scripts/quality-check.mjs"
   },
   "dependencies": {
     "@capacitor/android": "6.2.0",

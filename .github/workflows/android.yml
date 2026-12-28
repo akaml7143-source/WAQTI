@@ -28,7 +28,7 @@ jobs:
           java-version: '17'
 
       - name: Install dependencies
-        run: npm install
+        run: npm install --no-audit --no-fund
 
       - name: Build web app
         run: npm run build
@@ -49,12 +49,16 @@ jobs:
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleDebug --no-daemon --console=plain
 
       - name: Prepare APK
         run: |
           mkdir -p release
           cp android/app/build/outputs/apk/debug/app-debug.apk release/WAQTI-debug.apk
+          unzip -t release/WAQTI-debug.apk >/dev/null
+          test -s release/WAQTI-debug.apk
+          sha256sum release/WAQTI-debug.apk
+          ls -lh release/WAQTI-debug.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
