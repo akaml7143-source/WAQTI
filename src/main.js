@@ -68,6 +68,7 @@ let state = loadState();
 let activeTab = 'today';
 let ratingTaskId = null;
 let ratingValue = 0;
+let draggedMapTaskId = null;
 let timerInterval = null;
 let focusTotal = Number(state.focusTimer.totalSeconds) || state.settings.focusMinutes * 60;
 let focusEndAt = Number(state.focusTimer.endAt) || null;
@@ -854,6 +855,39 @@ function handleClick(event) {
 }
 
 function setupEvents() {
+  document.addEventListener('dragstart', (event) => {
+    const item = event.target.closest('[data-map-task-id]');
+    if (!item) return;
+    draggedMapTaskId = item.dataset.mapTaskId;
+    if (event.dataTransfer) {
+      event.dataTransfer.effectAllowed = 'move';
+      event.dataTransfer.setData('text/plain', draggedMapTaskId);
+    }
+    item.classList.add('is-dragging');
+  });
+  document.addEventListener('dragend', (event) => {
+    event.target.closest('[data-map-task-id]')?.classList.remove('is-dragging');
+    draggedMapTaskId = null;
+  });
+  document.addEventListener('dragover', (event) => {
+    if (event.target.closest('[data-map-task-id]')) event.preventDefault();
+  });
+  document.addEventListener('drop', (event) => {
+    const target = event.target.closest('[data-map-task-id]');
+    if (!target) return;
+    event.preventDefault();
+    const fromId = event.dataTransfer?.getData('text/plain') || draggedMapTaskId;
+    const from = state.tasks.find((task) => task.id === fromId);
+    const to = state.tasks.find((task) => task.id === target.dataset.mapTaskId);
+    if (!from || !to || from === to) return;
+    const oldTime = from.startTime;
+    from.startTime = to.startTime;
+    to.startTime = oldTime;
+    draggedMapTaskId = null;
+    saveState();
+    render();
+    toast('تم تبديل موضع المهمتين في خريطة اليوم.');
+  });
   document.addEventListener('click', handleClick);
   document.addEventListener('submit', (event) => {
     if (event.target.id === 'task-form') {
