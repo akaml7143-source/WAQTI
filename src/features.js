@@ -38,10 +38,10 @@ export function dayMapMarkup(tasks, escapeHtml, formatNumber, todayKey) {
       rows.push('<div class="daymap-free"><span class="daymap-time">' + hhmm(previousEnd) + '</span><span class="daymap-line"></span><div><strong>وقت مفتوح</strong><small>' + formatNumber(start - previousEnd) + ' دقيقة مساحة لك</small></div></div>');
     }
     const overlap = start < previousEnd;
-    rows.push('<article class="daymap-task ' + (task.completedAt ? 'is-done' : '') + (overlap ? ' has-overlap' : '') + '">' +
+    rows.push('<article draggable="true" data-map-task-id="' + escapeHtml(task.id) + '" class="daymap-task ' + (overlap ? ' has-overlap' : '') + '">' +
       '<span class="daymap-time">' + escapeHtml(task.startTime) + '</span><span class="daymap-line"></span>' +
       '<div class="daymap-task-body"><strong>' + escapeHtml(task.title) + '</strong><small>' + hhmm(start + duration) + ' · ' + formatNumber(duration) + ' دقيقة' + (overlap ? ' · متداخلة' : '') + '</small>' +
-      '<button class="text-action" data-action="edit-task" data-id="' + escapeHtml(task.id) + '">تعديل الوقت أو المدة</button></div></article>');
+      '<div class="daymap-actions"><button class="text-action" data-action="shift-task" data-id="' + escapeHtml(task.id) + '" data-delta="-15">− ١٥ د</button><button class="text-action" data-action="shift-task" data-id="' + escapeHtml(task.id) + '" data-delta="15">+ ١٥ د</button><button class="text-action" data-action="edit-task" data-id="' + escapeHtml(task.id) + '">تعديل</button></div></div></article>');
     previousEnd = Math.max(previousEnd, start + duration);
   }
   if (previousEnd < 22 * 60) {
